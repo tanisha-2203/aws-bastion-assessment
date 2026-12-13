@@ -152,7 +152,53 @@ Review the AWS billing dashboard for remaining charges.
 
 ## 11. Current Status
 
-Local implementation and syntax validation completed.
+Deployment and runtime validation completed on 13 December 2026
+in the AWS ap-southeast-2 region.
 
-Final deployment plan, account-owner approval,
-live deployment and runtime verification remain pending.
+### Infrastructure validation
+
+| Check | Result |
+| --- | --- |
+| Terraform deployment | 13 resources added |
+| EC2 health checks | Both instances healthy |
+| Public and private subnet assignments | Verified |
+| Route tables and security groups | Verified |
+| Private server public IPv4 address | None |
+| SSH access through bastion | Verified |
+| IMDSv2 | Required on both instances |
+| EBS encryption | Enabled on both instances |
+| SSH host-key verification | Passed |
+| Ansible connectivity | Successful |
+
+### Ansible execution
+
+| Metric | First run | Second run |
+| --- | ---: | ---: |
+| Successful tasks | 16 | 15 |
+| Changed | 3 | 0 |
+| Unreachable | 0 | 0 |
+| Failed | 0 | 0 |
+| Rescued | 0 | 0 |
+
+The second run confirmed idempotency. A fresh SSH connection
+through the bastion also succeeded after hardening.
+
+### Effective SSH configuration
+
+- Root login disabled.
+- Password authentication disabled.
+- Empty passwords disabled.
+- Keyboard-interactive authentication disabled.
+- Public-key authentication enabled.
+- Agent forwarding disabled.
+
+### Design limitations
+
+The private subnet has no general internet route. No NAT Gateway
+is provisioned. Both security groups permit outbound IPv4 traffic,
+subject to the configured network routes.
+
+Ansible reported a non-blocking DSA dependency deprecation warning.
+Authentication uses an Ed25519 key.
+
+Infrastructure cleanup remains pending.

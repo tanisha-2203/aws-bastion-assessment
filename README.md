@@ -166,5 +166,15 @@ AWS charges while provisioned.
 
 ## Status
 
-Terraform validation and Ansible syntax checks have passed.
-AWS deployment and live connectivity testing are pending.
+The infrastructure was successfully deployed and tested in AWS
+on 13 December 2026.
+
+- Terraform deployed all 13 infrastructure resources successfully.
+- Both EC2 instances passed AWS health checks.
+- Secure SSH access to the private server through the bastion was verified.
+- Ansible successfully applied and validated SSH hardening.
+- A fresh SSH connection succeeded after hardening.
+- A second Ansible run completed with zero changes and zero failures.
+
+Detailed validation results are available in the
+[Deployment Guide](docs/deployment.md#11-current-status).
