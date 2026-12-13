@@ -1,0 +1,8 @@
+---
+- name: Configure and verify private resource server
+  hosts: private
+  become: true
+  gather_facts: true
+
+  roles:
+    - common

@@ -1,0 +1,117 @@
+---
+- name: Verify supported operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] == '24.04'
+    fail_msg: "This role requires Ubuntu 24.04."
+    success_msg: "Supported Ubuntu operating system verified."
+
+- name: Ensure normal execution mode
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+    fail_msg: "Run this role without --check."
+
+- name: Ensure SSH configuration directory exists
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Validate existing SSH configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Check existing hardening configuration
+  ansible.builtin.stat:
+    path: /etc/ssh/sshd_config.d/00-assessment-hardening.conf
+  register: previous_config
+
+- name: Configure SSH safely
+  block:
+    - name: Install SSH hardening configuration
+      ansible.builtin.copy:
+        src: 00-assessment-hardening.conf
+        dest: /etc/ssh/sshd_config.d/00-assessment-hardening.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      register: ssh_config
+
+    - name: Validate complete SSH server configuration
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+
+    - name: Read effective SSH security settings
+      ansible.builtin.command: /usr/sbin/sshd -T
+      register: ssh_effective
+      changed_when: false
+
+    - name: Verify effective SSH security settings
+      ansible.builtin.assert:
+        that:
+          - "'permitrootlogin no' in ssh_effective.stdout_lines"
+          - "'passwordauthentication no' in ssh_effective.stdout_lines"
+          - "'permitemptypasswords no' in ssh_effective.stdout_lines"
+          - "'kbdinteractiveauthentication no' in ssh_effective.stdout_lines"
+          - "'pubkeyauthentication yes' in ssh_effective.stdout_lines"
+          - "'allowagentforwarding no' in ssh_effective.stdout_lines"
+        fail_msg: "SSH settings do not match the security policy."
+        success_msg: "Effective SSH security settings verified."
+
+  rescue:
+    - name: Restore previous SSH hardening configuration
+      ansible.builtin.copy:
+        src: "{{ ssh_config.backup_file }}"
+        dest: /etc/ssh/sshd_config.d/00-assessment-hardening.conf
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+      when:
+        - previous_config.stat.exists
+        - ssh_config.backup_file is defined
+
+    - name: Remove newly created invalid configuration
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/00-assessment-hardening.conf
+        state: absent
+      when: not previous_config.stat.exists
+
+    - name: Validate restored SSH configuration
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+
+    - name: Stop after SSH configuration failure
+      ansible.builtin.fail:
+        msg: "SSH hardening failed. Configuration recovery was attempted."
+
+- name: Schedule reload after successful validation
+  ansible.builtin.debug:
+    msg: "SSH configuration validated successfully."
+  changed_when: ssh_config.changed
+  notify: Reload SSH service
+
+- name: Apply validated SSH configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Display server hostname
+  ansible.builtin.debug:
+    msg: "Connected successfully to {{ ansible_facts['hostname'] }}"
+
+- name: Display operating system
+  ansible.builtin.debug:
+    msg: "{{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+
+- name: Check available disk space
+  ansible.builtin.command: df -h /
+  register: disk_space
+  changed_when: false
+
+- name: Display disk space
+  ansible.builtin.debug:
+    var: disk_space.stdout_lines

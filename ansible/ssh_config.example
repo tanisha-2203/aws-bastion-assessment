@@ -1,0 +1,20 @@
+Host assessment-bastion
+    HostName BASTION_PUBLIC_IP
+    User ubuntu
+    IdentityFile ~/.ssh/aws-bastion-assessment
+    IdentitiesOnly yes
+    ForwardAgent no
+    StrictHostKeyChecking yes
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+
+Host assessment-private
+    HostName PRIVATE_EC2_PRIVATE_IP
+    User ubuntu
+    IdentityFile ~/.ssh/aws-bastion-assessment
+    IdentitiesOnly yes
+    ProxyJump assessment-bastion
+    ForwardAgent no
+    StrictHostKeyChecking yes
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
