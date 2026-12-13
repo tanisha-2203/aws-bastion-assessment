@@ -33,7 +33,7 @@ echo "[4/6] Checking Ansible role files..."
 
 test -f ansible/roles/common/tasks/main.yml
 test -f ansible/roles/common/handlers/main.yml
-test -f ansible/roles/common/files/00-assessment-hardening.conf
+test -f ansible/roles/common/templates/00-assessment-hardening.conf.j2
 
 grep -Fq 'notify: Reload SSH service' \
     ansible/roles/common/tasks/main.yml

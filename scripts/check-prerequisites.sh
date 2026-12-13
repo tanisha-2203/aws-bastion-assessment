@@ -46,8 +46,6 @@ echo "[OK] Private SSH key permissions"
 
 ssh-keygen -lf "$KEY.pub"
 
-test -f "$HOME/.ssh/config"
 
-echo "[OK] SSH configuration found"
 
 echo "All prerequisite checks passed."

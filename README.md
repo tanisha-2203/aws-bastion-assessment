@@ -3,7 +3,7 @@
 This project provisions an AWS VPC with a bastion host in a
 public subnet and a resource server in a private subnet.
 Terraform manages the infrastructure, while Ansible configures
-and verifies the private server.
+and verifies both servers.
 
 ## Architecture
 
@@ -35,12 +35,15 @@ flowchart LR
 - The public subnet has a default route through the Internet Gateway.
 - Bastion SSH access is restricted to the administrator's public IP.
 - The resource server accepts SSH only from the bastion security group.
-- Both security groups allow outbound traffic.
+- Bastion outbound access allows SSH to the private subnet and HTTP/HTTPS for package updates.
+- Resource server outbound traffic is restricted to the VPC.
 - The resource server has no public IP or internet gateway route.
 - SSH ProxyJump provides access without copying the private key to the bastion.
 - The SSH private key is stored outside the repository.
 - Both instances require IMDSv2 and use encrypted root volumes.
-- Ansible disables password authentication and root SSH login on the resource server.
+- Ansible hardens SSH on both servers, disabling password authentication, root login and agent forwarding.
+- TCP forwarding is restricted to local forwarding on the bastion and disabled on the resource server.
+- SSH authentication attempts are limited to three, with a 30-second login grace period.
 
 The private subnet has no NAT gateway. Internet access from
 the resource server is intentionally excluded from this assessment.
@@ -50,7 +53,7 @@ the resource server is intentionally excluded from this assessment.
 ```text
 terraform/    AWS infrastructure configuration
 ansible/      Inventory, playbook and SSH hardening role
-scripts/      Prerequisite checks, validation and planning
+scripts/      Prerequisite checks, validation, planning and SSH configuration
 docs/         Supporting technical documentation
 ansible.cfg   Ansible configuration
 ```
@@ -86,8 +89,7 @@ ssh-keygen -t ed25519 -f ~/.ssh/aws-bastion-assessment
 ```
 
 Use a passphrase and keep the private key on your workstation.
-Refer to `ansible/ssh_config.example` when configuring your
-local SSH aliases.
+The SSH configuration is generated after Terraform deployment.
 
 ## Validation and deployment
 
@@ -121,7 +123,14 @@ terraform -chdir=terraform apply assessment.tfplan
 terraform -chdir=terraform output
 ```
 
-Update the local SSH aliases using the Terraform outputs.
+Generate the SSH configuration using the Terraform outputs:
+
+```bash
+bash scripts/generate-ssh-config.sh
+```
+
+The generated file is stored at `~/.ssh/aws-bastion-assessment.config`
+without modifying your existing SSH configuration.
 Verify the server host keys through a trusted source before
 establishing SSH connections.
 
@@ -130,18 +139,18 @@ establishing SSH connections.
 Test access to both instances:
 
 ```bash
-ssh assessment-bastion
-ssh assessment-private
+ssh -F ~/.ssh/aws-bastion-assessment.config assessment-bastion
+ssh -F ~/.ssh/aws-bastion-assessment.config assessment-private
 ```
 
 Run Ansible from the repository root:
 
 ```bash
-ansible private -m ping
+ansible all -m ping
 ansible-playbook ansible/playbooks/configure.yml
 ```
 
-The playbook configures SSH authentication settings, validates
+The playbook hardens SSH on both servers, validates
 the SSH configuration and reports basic server information.
 
 See [Deployment Guide](docs/deployment.md) for detailed instructions.
@@ -172,9 +181,13 @@ on 13 December 2026.
 - Terraform deployed all 13 infrastructure resources successfully.
 - Both EC2 instances passed AWS health checks.
 - Secure SSH access to the private server through the bastion was verified.
-- Ansible successfully applied and validated SSH hardening.
-- A fresh SSH connection succeeded after hardening.
-- A second Ansible run completed with zero changes and zero failures.
+- Ansible successfully applied and validated SSH hardening on both servers.
+- Fresh SSH connections succeeded after hardening.
+- A repeat Ansible run completed with zero changes and zero failures on both servers.
+- Restricted outbound security group rules were applied without replacing infrastructure.
+- Generated SSH configuration was tested successfully with SSH and Ansible.
+
+VPC Flow Logs are a future improvement for network traffic auditing.
 
 Detailed validation results are available in the
 [Deployment Guide](docs/deployment.md#11-current-status).

@@ -20,9 +20,8 @@ Configure the approved administrator public IPv4 /32.
 
 The AWS deployment region is ap-southeast-2.
 
-Use ansible/ssh_config.example as a reference for
-the local ~/.ssh/config file. Preserve existing
-unrelated SSH configuration.
+No manual SSH configuration is required before deployment.
+The SSH configuration is generated after Terraform deployment.
 
 Keep private keys outside the repository.
 
@@ -68,7 +67,13 @@ conditions change, regenerate and review the plan.
 
 Retrieve bastion_public_ip and resource_private_ip.
 
-Update the HostName values in ~/.ssh/config.
+Generate the SSH configuration:
+
+    bash scripts/generate-ssh-config.sh
+
+The generated file is ~/.ssh/aws-bastion-assessment.config
+with permissions set to 600. Existing SSH configuration
+is left unchanged.
 
 The Ansible inventory uses SSH aliases and does not
 require deployed IP addresses.
@@ -85,11 +90,11 @@ Keep strict host-key checking enabled.
 
 Connect to the bastion:
 
-    ssh assessment-bastion
+    ssh -F ~/.ssh/aws-bastion-assessment.config assessment-bastion
 
 Connect to the private server through ProxyJump:
 
-    ssh assessment-private
+    ssh -F ~/.ssh/aws-bastion-assessment.config assessment-private
 
 The private SSH key must remain on the workstation.
 
@@ -102,7 +107,7 @@ Verify the inventory and syntax:
 
 After trusted SSH connectivity is established:
 
-    ansible private -m ping
+    ansible all -m ping
 
 Before executing SSH hardening, establish a recovery
 procedure and retain a working administrative session.
@@ -111,7 +116,7 @@ After reviewing the role and approving execution:
 
     ansible-playbook ansible/playbooks/configure.yml
 
-The role manages private-server SSH security settings,
+The role manages SSH security settings on both servers,
 validates the configuration, reloads SSH when required
 and collects system information.
 
@@ -152,8 +157,9 @@ Review the AWS billing dashboard for remaining charges.
 
 ## 11. Current Status
 
-Deployment and runtime validation completed on 13 December 2026
-in the AWS ap-southeast-2 region.
+Initial deployment and runtime validation completed on 13 December 2026
+in the AWS ap-southeast-2 region. Subsequent security and SSH automation
+improvements were applied and tested.
 
 ### Infrastructure validation
 
@@ -168,9 +174,14 @@ in the AWS ap-southeast-2 region.
 | IMDSv2 | Required on both instances |
 | EBS encryption | Enabled on both instances |
 | SSH host-key verification | Passed |
-| Ansible connectivity | Successful |
+| Ansible connectivity | Successful on both servers |
+| Security group update | 0 added, 2 changed, 0 destroyed |
+| Generated SSH configuration | Verified with SSH and Ansible |
 
 ### Ansible execution
+
+The following results apply to each server during the hardening
+and repeat validation runs.
 
 | Metric | First run | Second run |
 | --- | ---: | ---: |
@@ -191,12 +202,30 @@ through the bastion also succeeded after hardening.
 - Keyboard-interactive authentication disabled.
 - Public-key authentication enabled.
 - Agent forwarding disabled.
+- X11 forwarding disabled.
+- Maximum authentication attempts set to three.
+- Login grace period set to 30 seconds.
+- TCP forwarding restricted to local forwarding on the bastion.
+- TCP forwarding disabled on the private server.
 
 ### Design limitations
 
 The private subnet has no general internet route. No NAT Gateway
-is provisioned. Both security groups permit outbound IPv4 traffic,
-subject to the configured network routes.
+is provisioned.
+
+Bastion outbound rules allow TCP 22 to the private subnet and
+TCP 80 and 443 for package updates. Resource server outbound
+traffic is restricted to the VPC CIDR.
+
+CIDR-based outbound rules avoid circular security group dependencies.
+The rules were verified in AWS and SSH connectivity was retested.
+Negative outbound connectivity tests were not performed.
+
+VPC Flow Logs are a future improvement for network traffic auditing.
+They are not provisioned in this assessment.
+
+The Ansible role requires normal execution mode and does not
+support check mode.
 
 Ansible reported a non-blocking DSA dependency deprecation warning.
 Authentication uses an Ed25519 key.

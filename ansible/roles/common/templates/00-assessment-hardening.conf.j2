@@ -6,3 +6,7 @@ PermitEmptyPasswords no
 KbdInteractiveAuthentication no
 PubkeyAuthentication yes
 AllowAgentForwarding no
+AllowTcpForwarding {{ common_ssh_tcp_forwarding }}
+X11Forwarding no
+MaxAuthTries 3
+LoginGraceTime 30

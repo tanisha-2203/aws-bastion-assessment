@@ -1,4 +1,12 @@
 ---
+- name: Configure and verify bastion host
+  hosts: bastion
+  become: true
+  gather_facts: true
+
+  roles:
+    - common
+
 - name: Configure and verify private resource server
   hosts: private
   become: true
