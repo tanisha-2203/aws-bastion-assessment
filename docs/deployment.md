@@ -207,10 +207,36 @@ through the bastion also succeeded after hardening.
 - TCP forwarding restricted to local forwarding on the bastion.
 - TCP forwarding disabled on the private server.
 
+### Positive tests
+
+| ID | What I tested | Result | Status |
+| -- | ------------- | ------ | ------ |
+| PT-01 | Workstation to github.com:22 (baseline) | Exit code 0 | Pass |
+| PT-02 | Bastion outbound HTTPS to GitHub | HTTP/2 200 | Pass |
+| PT-03 | SSH to bastion with my key | Hostname returned, user `ubuntu` | Pass |
+| PT-04 | SSH to private server via bastion | Hostname returned, user `ubuntu` | Pass |
+| PT-05 | Source of the private-server SSH connection | Bastion private IP | Pass |
+| PT-06 | Ansible ping to bastion | pong | Pass |
+| PT-07 | Ansible ping to private server | pong | Pass |
+
+### Negative security tests
+
+| ID | What I tried | Expected | Actual result | Status |
+| -- | ------------ | -------- | ------------- | ------ |
+| NT-01 | Direct SSH to the private server without the bastion | Blocked | Connection timed out | Pass |
+| NT-02 | Password login on the bastion | Denied | Permission denied (publickey) | Pass |
+| NT-03 | Password login on the private server | Denied | Permission denied (publickey) | Pass |
+| NT-04 | Root login on the bastion | Denied | Permission denied (publickey) | Pass |
+| NT-05 | Root login on the private server | Denied | Permission denied (publickey) | Pass |
+| NT-06 | Unauthorised SSH key on the bastion | Rejected | Permission denied (publickey) | Pass |
+| NT-07 | Unauthorised SSH key on the private server via the bastion | Rejected | Permission denied (publickey) | Pass |
+| NT-08 | Private server outbound HTTPS to 1.1.1.1:443 | Blocked | Timed out (curl exit code 28) | Pass |
+| NT-09 | Bastion outbound SSH to github.com:22 | Blocked | Timed out (exit code 124) | Pass |
+| NT-10 | TCP forwarding through the private server | Denied | Administratively prohibited | Pass |
+
 ### Design decisions and scope
 
 - The private subnet has no NAT Gateway by design. The resource server needs no internet access for this assessment, which reduces both attack surface and cost.
-- Bastion outbound rules allow TCP 22 to the private subnet and TCP 80/443 for package updates. The resource server's outbound traffic is limited to the VPC CIDR. - CIDR-based rules avoid circular security group dependencies.
-  
+- Bastion outbound rules allow TCP 22 to the private subnet and TCP 80/443 for package updates. The resource server's outbound traffic is limited to the VPC CIDR. CIDR-based rules avoid circular security group dependencies.
 - Single availability zone and a single bastion, appropriate for a basic assessment.
 - Possible enhancements: VPC Flow Logs, a remote Terraform backend and SSM Session Manager.
