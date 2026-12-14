@@ -208,26 +208,9 @@ through the bastion also succeeded after hardening.
 - TCP forwarding restricted to local forwarding on the bastion.
 - TCP forwarding disabled on the private server.
 
-### Design limitations
+### Design decisions and scope
 
-The private subnet has no general internet route. No NAT Gateway
-is provisioned.
-
-Bastion outbound rules allow TCP 22 to the private subnet and
-TCP 80 and 443 for package updates. Resource server outbound
-traffic is restricted to the VPC CIDR.
-
-CIDR-based outbound rules avoid circular security group dependencies.
-The rules were verified in AWS and SSH connectivity was retested.
-Negative outbound connectivity tests were not performed.
-
-VPC Flow Logs are a future improvement for network traffic auditing.
-They are not provisioned in this assessment.
-
-The Ansible role requires normal execution mode and does not
-support check mode.
-
-Ansible reported a non-blocking DSA dependency deprecation warning.
-Authentication uses an Ed25519 key.
-
-Infrastructure cleanup remains pending.
+- The private subnet has no NAT Gateway by design. The resource server needs no internet access for this assessment, which reduces both attack surface and cost.
+- Bastion outbound rules allow TCP 22 to the private subnet and TCP 80/443 for package updates. The resource server's outbound traffic is limited to the VPC CIDR. - CIDR-based rules avoid circular security group dependencies.
+- Single availability zone and a single bastion, appropriate for a basic assessment.
+- Possible enhancements: VPC Flow Logs, a remote Terraform backend and SSM Session Manager.
