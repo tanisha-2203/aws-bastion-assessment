@@ -138,7 +138,6 @@ Verify:
 - Effective SSH security settings
 - Ansible execution and idempotency
 
-Record actual results and screenshots.
 
 ## 10. Approved Infrastructure Cleanup
 
@@ -212,5 +211,6 @@ through the bastion also succeeded after hardening.
 
 - The private subnet has no NAT Gateway by design. The resource server needs no internet access for this assessment, which reduces both attack surface and cost.
 - Bastion outbound rules allow TCP 22 to the private subnet and TCP 80/443 for package updates. The resource server's outbound traffic is limited to the VPC CIDR. - CIDR-based rules avoid circular security group dependencies.
+  
 - Single availability zone and a single bastion, appropriate for a basic assessment.
 - Possible enhancements: VPC Flow Logs, a remote Terraform backend and SSM Session Manager.
